@@ -1,9 +1,9 @@
 """Lehrkraft-Ansicht: Stationen und Übungen verwalten (/master)"""
 from nicegui import ui
 
-import database_test as db          # später: import database as db
+import database as db
 import sync
-from config import BLAU
+from config import BLAU, VIDEO_ORDNER
 from pages import theme
 
 
@@ -135,12 +135,16 @@ def master_seite():
         if not uebungen:
             ui.label('Noch keine Übungen angelegt.').classes('text-gray-500')
         for u in uebungen:
+            hat_video = bool(u.get('video')) and (VIDEO_ORDNER / u['video']).exists()
             with ui.card().classes('karte w-full'):
                 with ui.row().classes('w-full items-center justify-between no-wrap'):
                     with ui.column().classes('gap-0'):
                         ui.label(u['name']).classes('text-xl font-bold')
                         ui.label(f'{u["wiederholungen"]} Wiederholungen').classes('text-gray-500')
                     with ui.row().classes('items-center gap-2 no-wrap'):
+                        ui.icon('videocam' if hat_video else 'videocam_off', size='28px',
+                                color='positive' if hat_video else 'grey-5') \
+                            .tooltip(u['video'] if hat_video else 'Kein Video vorhanden')
                         ui.button(icon='edit', on_click=lambda u=u: uebung_dialog(u)).props('flat round')
                         ui.button(icon='delete', color='negative',
                                   on_click=lambda u=u: loeschen_dialog(u)).props('flat round')

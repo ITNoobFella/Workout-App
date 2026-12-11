@@ -3,7 +3,7 @@ import socket
 
 from nicegui import app, ui
 
-import database_test as db          # später: import database as db
+import database as db
 from config import DUNKELBLAU, MASTER_PIN, PORT
 from pages import theme
 

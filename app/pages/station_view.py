@@ -4,7 +4,7 @@ import random
 
 from nicegui import ui
 
-import database_test as db          # später: import database as db
+import database as db
 import sync
 from config import BLAU, DUNKELBLAU, GRUEN, ORANGE, VIDEO_ORDNER
 from pages import theme
