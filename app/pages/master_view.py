@@ -1,5 +1,6 @@
 """Lehrkraft-Ansicht: Stationen und Übungen verwalten (/master)"""
-from nicegui import ui
+from fastapi.responses import RedirectResponse
+from nicegui import app, ui
 
 import database as db
 import sync
@@ -9,8 +10,16 @@ from pages import theme
 
 @ui.page('/master')
 def master_seite():
+    # Nur mit richtiger PIN (Startseite -> "Master-Tablet"), sonst zurück zur Startseite
+    if not app.storage.user.get('ist_lehrkraft'):
+        return RedirectResponse('/')
+
     theme.anwenden()
     zustand = {'version': sync.version()}
+
+    def abmelden():
+        app.storage.user['ist_lehrkraft'] = False
+        ui.navigate.to('/')
 
     def geaendert():
         """Nach jeder Änderung: Stationen informieren und eigene Ansicht neu zeichnen."""
@@ -25,10 +34,15 @@ def master_seite():
             ui.icon('fitness_center', size='32px', color='warning')
             ui.label('Workout Generator').classes('text-2xl font-bold')
             ui.label('Lehrkraft').classes('text-lg text-gray-400')
+        ui.button('Abmelden', icon='logout', on_click=abmelden).props('flat color=white')
 
     with ui.tabs().classes('w-full bg-white') as tabs:
         tab_stationen = ui.tab('Stationen', icon='grid_view')
         tab_uebungen = ui.tab('Übungen', icon='sports_gymnastics')
+
+    # Fester Platz für Dialoge: außerhalb der Listen, damit ein offener Dialog
+    # nicht verschwindet, wenn sich die Liste (z. B. durch Würfeln) neu zeichnet.
+    dialog_bereich = ui.element('div')
 
     # ============================================================ STATIONEN
     @ui.refreshable
@@ -83,7 +97,7 @@ def master_seite():
         zugeordnet = [u['id'] for u in db.station_uebungen(s['id'])] if s else []
         naechste_nr = max([x['nummer'] for x in db.alle_stationen()], default=0) + 1
 
-        with ui.dialog() as d, ui.card().classes('karte p-6 gap-3').style('min-width: 520px'):
+        with dialog_bereich, ui.dialog() as d, ui.card().classes('karte p-6 gap-3').style('min-width: 520px'):
             ui.label('Station bearbeiten' if s else 'Neue Station').classes('text-2xl font-bold')
             with ui.row().classes('w-full gap-3 no-wrap'):
                 nummer = ui.number('Nummer', value=s['nummer'] if s else naechste_nr, min=1, format='%d') \
@@ -125,6 +139,7 @@ def master_seite():
                 with ui.row():
                     ui.button('Abbrechen', on_click=d.close).props('flat')
                     ui.button('Speichern', icon='save', color='positive', on_click=speichern)
+        d.on('hide', d.delete)        # nach dem Schließen aus dem Speicher entfernen
         d.open()
 
     # ============================================================ ÜBUNGEN
@@ -152,7 +167,7 @@ def master_seite():
 
 
     def uebung_dialog(u=None):
-        with ui.dialog() as d, ui.card().classes('karte w-96'):
+        with dialog_bereich, ui.dialog() as d, ui.card().classes('karte w-96'):
             ui.label('Übung bearbeiten' if u else 'Neue Übung').classes('text-xl font-bold')
             name = ui.input('Name', value=u['name'] if u else '').props('outlined').classes('w-full')
             wdh = ui.number('Wiederholungen', value=u['wiederholungen'] if u else 10,
@@ -173,10 +188,11 @@ def master_seite():
             with ui.row().classes('w-full justify-end'):
                 ui.button('Abbrechen', on_click=d.close).props('flat')
                 ui.button('Speichern', icon='save', color='positive', on_click=speichern)
+        d.on('hide', d.delete)        # nach dem Schließen aus dem Speicher entfernen
         d.open()
 
     def loeschen_dialog(u):
-        with ui.dialog() as d, ui.card().classes('karte'):
+        with dialog_bereich, ui.dialog() as d, ui.card().classes('karte'):
             ui.label(f'„{u["name"]}“ wirklich löschen?').classes('text-lg')
 
             def bestaetigen():
@@ -187,6 +203,7 @@ def master_seite():
             with ui.row().classes('w-full justify-end'):
                 ui.button('Abbrechen', on_click=d.close).props('flat')
                 ui.button('Löschen', icon='delete', color='negative', on_click=bestaetigen)
+        d.on('hide', d.delete)        # nach dem Schließen aus dem Speicher entfernen
         d.open()
 
     # ============================================================ Tabs

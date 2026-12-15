@@ -54,20 +54,26 @@ def station_seite(nummer: int):
     # ============================================================ 2. Übung wählen
     async def wuerfeln():
         station = db.station_nach_nummer(nummer)
+        if station is None:                       # Station wurde inzwischen gelöscht
+            return
         uebungen = db.station_uebungen(station['id'])
         if not uebungen:
             ui.notify('Dieser Station sind noch keine Übungen zugeordnet', type='warning')
             return
         # kleine "Glücksrad"-Animation
-        with ui.dialog().props('persistent') as d, ui.card().classes('karte p-10 items-center') \
+        with dialog_bereich, ui.dialog().props('persistent') as d, ui.card().classes('karte p-10 items-center') \
                 .style(f'background:{DUNKELBLAU}; min-width: 500px'):
             ui.icon('casino', size='64px', color='warning')
             name = ui.label().classes('text-4xl font-bold text-white')
+        d.on('hide', d.delete)        # nach dem Schließen aus dem Speicher entfernen
         d.open()
         for i in range(14):
             name.text = random.choice(uebungen)['name']
             await asyncio.sleep(0.05 + i * 0.012)
         gewaehlt = db.zufaellige_uebung(station['id'])
+        if gewaehlt is None:                      # Übungen wurden inzwischen entfernt
+            d.close()
+            return
         name.text = gewaehlt['name']
         name.style(f'color:{GRUEN}')
         await asyncio.sleep(0.8)
@@ -77,7 +83,7 @@ def station_seite(nummer: int):
 
     def liste_zeigen():
         station = db.station_nach_nummer(nummer)
-        with ui.dialog() as d, ui.card().classes('karte p-6').style(f'background:{DUNKELBLAU}; min-width: 500px'):
+        with dialog_bereich, ui.dialog() as d, ui.card().classes('karte p-6').style(f'background:{DUNKELBLAU}; min-width: 500px'):
             ui.label('Übungen dieser Station').classes('text-2xl font-bold text-white')
 
             def auswaehlen(uebung_id):
@@ -90,6 +96,7 @@ def station_seite(nummer: int):
                 ui.button(u['name'], on_click=lambda uid=u['id']: auswaehlen(uid)) \
                     .classes('w-full text-xl') \
                     .props('outline' if u['id'] != station.get('aktuelle_uebung_id') else '')
+        d.on('hide', d.delete)        # nach dem Schließen aus dem Speicher entfernen
         d.open()
 
     # ============================================================ 3. Synchronisation
@@ -188,4 +195,7 @@ def station_seite(nummer: int):
     zustand['fingerabdruck'] = fingerabdruck(db.station_nach_nummer(nummer))
     zustand['version'] = sync.version()
     inhalt()
+    # Fester Platz für Dialoge (Würfeln, Liste): außerhalb von inhalt(), damit ein
+    # offener Dialog nicht verschwindet, wenn die Lehrkraft gerade etwas ändert.
+    dialog_bereich = ui.element('div')
     ui.timer(0.5, pruefen)
